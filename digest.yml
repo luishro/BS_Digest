@@ -1,0 +1,44 @@
+name: Bluesky digest
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 11:00 UTC = 08:00 em Maceió (UTC-3)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      - name: Gerar edição
+        env:
+          BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: python bsky_digest.py
+
+      - name: Publicar no repositório (GitHub Pages)
+        run: |
+          git config user.name "bsky-digest"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs state.json
+          git diff --staged --quiet || git commit -m "Edição do digest"
+          git push
+
+      - name: Enviar ao Instapaper
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          INSTAPAPER_KEY: ${{ secrets.INSTAPAPER_KEY }}
+          INSTAPAPER_SECRET: ${{ secrets.INSTAPAPER_SECRET }}
+          INSTAPAPER_TOKEN: ${{ secrets.INSTAPAPER_TOKEN }}
+          INSTAPAPER_TOKEN_SECRET: ${{ secrets.INSTAPAPER_TOKEN_SECRET }}
+        run: python bsky_digest.py send
